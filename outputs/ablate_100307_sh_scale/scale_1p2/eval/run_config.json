@@ -1,0 +1,23 @@
+{
+  "subject_list": "data/hcp_subjects_one.txt",
+  "hcp_root": "data/hcp_1200",
+  "sh_root": "outputs/ablate_100307_sh_scale_11_12/scale_1p2/sh",
+  "out_dir": "outputs/ablate_100307_sh_scale_11_12/scale_1p2/eval",
+  "train_subjects": 0,
+  "val_subjects": 0,
+  "test_subjects": 1,
+  "keep_paper_excluded": false,
+  "split_seed": 42,
+  "use_all_voxels": false,
+  "parcellation_preference": "default",
+  "batch_size": 512,
+  "epochs": 100,
+  "lr": 0.001,
+  "num_workers": 0,
+  "device": "mps",
+  "seed": 42,
+  "eval_only": true,
+  "checkpoint": "outputs/pilot10_lowdwi_norm/checkpoints/best.pt",
+  "resume": false,
+  "resolved_device": "cpu"
+}

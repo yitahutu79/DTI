@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>dMRI / fODF Spatial SR 论文复现汇报</title>
+  <style>
+    :root {
+      --bg: #f5f7f2;
+      --ink: #172726;
+      --muted: #4d6762;
+      --card: #ffffff;
+      --line: #d6e1dc;
+      --a: #1f8a70;
+      --b: #f4a259;
+      --c: #5f7adb;
+      --d: #cf5c36;
+      --ok: #2a9d8f;
+      --warn: #b7791f;
+      --shadow: 0 12px 36px rgba(34, 77, 71, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 12%, rgba(31, 138, 112, 0.14), transparent 32%),
+        radial-gradient(circle at 88% 84%, rgba(244, 162, 89, 0.14), transparent 28%),
+        linear-gradient(140deg, #fbfdf8 0%, #f1f7f3 46%, #fefcf8 100%);
+      font-family: "Avenir Next", "PingFang SC", "Noto Sans SC", sans-serif;
+      overflow: hidden;
+    }
+
+    .deck {
+      width: min(1280px, 100vw);
+      height: 100vh;
+      margin: 0 auto;
+      padding: 20px 22px 18px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 12px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .title-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(31, 138, 112, 0.10);
+      color: #155244;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+
+    .slides {
+      position: relative;
+      overflow: hidden;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.56);
+      border: 1px solid rgba(188, 207, 201, 0.9);
+      backdrop-filter: blur(2px);
+      box-shadow: var(--shadow);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 42px 48px 30px;
+      opacity: 0;
+      transform: translateX(28px);
+      transition: opacity .28s ease, transform .28s ease;
+      pointer-events: none;
+      overflow: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    h1, h2, h3 {
+      margin: 0 0 12px;
+      color: #163b35;
+      line-height: 1.12;
+    }
+
+    h1 {
+      font-size: clamp(34px, 4vw, 56px);
+      letter-spacing: 0.2px;
+    }
+
+    h2 {
+      font-size: clamp(26px, 3vw, 38px);
+      letter-spacing: 0.1px;
+    }
+
+    h3 {
+      font-size: 20px;
+      color: #1d4f46;
+    }
+
+    p {
+      margin: 0 0 12px;
+      line-height: 1.6;
+      color: #29423f;
+      font-size: 17px;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 18px;
+      line-height: 1.58;
+      color: #28403d;
+      font-size: 17px;
+    }
+
+    li { margin-bottom: 6px; }
+
+    .kicker {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(31, 138, 112, 0.12);
+      color: #145444;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+    }
+
+    .lead {
+      font-size: clamp(18px, 2.1vw, 27px);
+      max-width: 1040px;
+      line-height: 1.55;
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1.02fr .98fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .grid3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .grid4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 24px rgba(26, 61, 57, 0.05);
+    }
+
+    .card h3 { margin-bottom: 10px; }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .chip {
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid #d2e1db;
+      background: #fcfefe;
+      color: #2b4441;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .metric {
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid #d7e4df;
+      background: linear-gradient(180deg, #ffffff, #fbfefe);
+    }
+
+    .metric.best {
+      border-color: rgba(31, 138, 112, 0.42);
+      background: linear-gradient(180deg, #eafaf5, #f9fffd);
+    }
+
+    .metric .name {
+      font-size: 13px;
+      color: #4b6661;
+      margin-bottom: 6px;
+    }
+
+    .metric .val {
+      font-size: 24px;
+      font-weight: 800;
+      color: #173f3a;
+      line-height: 1.1;
+    }
+
+    .note {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #f5fbf8;
+      border: 1px solid #d6e8e0;
+      color: #29504a;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .warn {
+      background: #fff8ef;
+      border-color: #f1d8b5;
+      color: #7d5310;
+    }
+
+    .big-num {
+      font-size: clamp(34px, 6vw, 72px);
+      font-weight: 800;
+      line-height: 1;
+      color: #15584a;
+      margin: 8px 0 14px;
+    }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .step {
+      border-radius: 14px;
+      border: 1px solid #d5e4de;
+      background: #ffffff;
+      padding: 12px;
+      min-height: 120px;
+    }
+
+    .step .idx {
+      display: inline-block;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      text-align: center;
+      line-height: 28px;
+      font-weight: 800;
+      color: white;
+      background: var(--a);
+      margin-bottom: 8px;
+    }
+
+    .step .title {
+      font-weight: 800;
+      color: #1c4d45;
+      margin-bottom: 6px;
+      font-size: 16px;
+    }
+
+    .step .desc {
+      font-size: 14px;
+      line-height: 1.48;
+      color: #334b47;
+    }
+
+    .img-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .img-grid.three { grid-template-columns: repeat(3, 1fr); }
+    .img-grid.two { grid-template-columns: repeat(2, 1fr); }
+
+    figure {
+      margin: 0;
+      background: #fff;
+      border: 1px solid #d7e4df;
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 8px 22px rgba(26, 61, 57, 0.04);
+    }
+
+    figure img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 10px;
+    }
+
+    .image-slide {
+      padding: 24px 28px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .image-slide h2 {
+      margin-bottom: 4px;
+    }
+
+    .image-slide .image-subtitle {
+      margin: 0;
+      color: #42615b;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .image-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+
+    .full-figure {
+      flex: 1;
+      min-height: 0;
+      margin: 0;
+      background: #fff;
+      border: 1px solid #d7e4df;
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 10px 28px rgba(26, 61, 57, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .full-figure .image-frame {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #ffffff, #f8fbfa);
+    }
+
+    .full-figure .image-frame a {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .full-figure .image-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      border-radius: 12px;
+    }
+
+    .full-figure figcaption {
+      margin-top: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #4a6661;
+    }
+
+    figcaption {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #4a6661;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      background: white;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #d7e4df;
+    }
+
+    thead th {
+      background: #eef6f3;
+      color: #244843;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #d7e4df;
+      font-size: 13px;
+      letter-spacing: 0.1px;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #eef3f0;
+      color: #263c39;
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+
+    .nowrap { white-space: nowrap; }
+
+    .method-good {
+      color: #1c7c65;
+      font-weight: 800;
+    }
+
+    .method-best {
+      color: #0f5e4f;
+      font-weight: 900;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .legend-box {
+      border-radius: 14px;
+      background: #ffffff;
+      border: 1px solid #d7e4df;
+      padding: 14px 16px;
+    }
+
+    .legend-box .item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 10px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #29423f;
+    }
+
+    .legend-box .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      margin-top: 4px;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .dots { display: flex; gap: 7px; }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid #97b2aa;
+      background: #dbe8e2;
+      transition: all .2s ease;
+    }
+
+    .dot.active {
+      width: 26px;
+      border-radius: 999px;
+      background: var(--a);
+      border-color: var(--a);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 3px 8px;
+      border: 1px solid #bfd2cb;
+      border-bottom-width: 2px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #2d4b46;
+      background: #fff;
+      margin: 0 2px;
+    }
+
+    .small {
+      font-size: 13px;
+      color: #506b66;
+      line-height: 1.45;
+    }
+
+    .link-list a {
+      color: #1b7561;
+      text-decoration: none;
+      border-bottom: 1px dotted rgba(27, 117, 97, 0.35);
+    }
+
+    .link-list a:hover {
+      color: #0f5f50;
+      border-bottom-color: rgba(15, 95, 80, 0.7);
+    }
+
+    .callout {
+      border-left: 5px solid var(--a);
+      background: linear-gradient(90deg, rgba(31, 138, 112, 0.08), rgba(31, 138, 112, 0.03));
+      padding: 14px 16px;
+      border-radius: 12px;
+      color: #214540;
+      line-height: 1.55;
+      font-size: 16px;
+    }
+
+    @media (max-width: 1100px) {
+      .grid2, .split { grid-template-columns: 1fr; }
+      .grid3 { grid-template-columns: 1fr; }
+      .grid4, .timeline, .metric-grid, .img-grid.three, .img-grid.two { grid-template-columns: repeat(2, 1fr); }
+      .slide { padding: 28px 22px 24px; }
+    }
+
+    @media (max-width: 720px) {
+      .grid4, .timeline, .metric-grid, .img-grid.three, .img-grid.two { grid-template-columns: 1fr; }
+      .footer { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <div class="topbar">
+      <div class="title-chip">dMRI / fODF Spatial SR 论文复现汇报</div>
+      <div>Scientific Reports 2025 · 组会版 · <span id="slideCounter">1 / 16</span></div>
+    </div>
+
+    <div class="slides" id="slides">
+      <section class="slide active">
+        <div class="kicker">Overview</div>
+        <h1>从 synthetic demo 到真实 HCP：我们已经把第一阶段复现跑通了</h1>
+        <p class="lead">
+          论文目标是从 low-resolution SH coefficients 预测 high-resolution SH coefficients，
+          并与 nearest / linear / quadratic 三种插值 baseline 比较。
+          我们已经完成了端到端最小复现、真实数据单 subject 验证、20-subject pilot，
+          现在的结论是：<strong>在 100307 的单 subject 对比里，1.1 是目前最接近论文 Figure 2 的版本</strong>；
+        </p>
+     
+        <div class="callout">
+        </div>
+        <div class="chip-row">
+          <span class="chip">synthetic demo 已跑通</span>
+          <span class="chip">真实 HCP 单 subject 已验证</span>
+          <span class="chip">20-subject pilot 已完成</span>
+          <span class="chip">Figure 2 风格图已对齐</span>
+          <span class="chip">1.1 当前视觉最优</span>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Paper & Target</div>
+        <h2>论文要复现的核心内容是什么</h2>
+        <div class="grid2">
+          <div class="card">
+            <h3>论文第一阶段核心任务</h3>
+            <ul>
+              <li>输入：<code>low_sh [X/2, Y/2, Z/2, 44]</code></li>
+              <li>输出：<code>high_sh [X, Y, Z, 44]</code></li>
+              <li>输入 patch：<code>3×3×3×44 = 1188</code></li>
+              <li>输出 block：<code>2×2×2×44 = 352</code></li>
+              <li>模型：3 层 MLP，隐藏层 1000，BN + ReLU，MSE + Adam，batch size 512</li>
+              <li>baseline：nearest / linear / quadratic，逐 SH 系数插值</li>
+            </ul>
+            <div class="note">
+              论文的第一阶段就已经给出 Figure 2：按 SH coefficient 和组织（full brain / WM / GM / CSF）
+              比较 MSE 和 correlation。我们当前汇报重点也放在这个第一阶段。
+            </div>
+          </div>
+          <div class="card">
+            <h3>我们已经对齐的点</h3>
+            <ul>
+              <li>真实 HCP 数据来源和 subject-level 划分</li>
+              <li>patch-based DSR 网络结构和三种插值 baseline</li>
+              <li>low-dwi 单独做 CSD/SH，而不是从 high_sh 直接平均得到 low_sh</li>
+              <li>SH 归一化和全局 scale 的实验已经跑过一轮 sweep</li>
+              <li>组织分层和 Figure 2 风格图已能输出</li>
+            </ul>
+            <div class="note warn">
+              还没有完全对齐的地方主要是底层数值尺度、CSD 细节和组织/评估口径。
+              但从图像趋势上，已经能清楚看到与论文同方向的变化。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Workflow</div>
+        <h2>我们是怎么一步步把实验做出来的</h2>
+        <div class="timeline">
+          <div class="step">
+            <div class="idx">1</div>
+            <div class="title">Synthetic demo</div>
+            <div class="desc">先用模拟 high_sh / low_sh 把训练、插值、重建、评估和画图的整条链路跑通。</div>
+          </div>
+          <div class="step">
+            <div class="idx">2</div>
+            <div class="title">真实 100307 单 subject</div>
+            <div class="desc">用 HCP 的真实 DWI 做最小闭环验证，确认 DSR 能稳定优于三种插值。</div>
+          </div>
+          <div class="step">
+            <div class="idx">3</div>
+            <div class="title">逐项排查</div>
+            <div class="desc">依次检查 low_sh 生成、normalize-a0、response、组织 mask、边界、插值坐标等因素。</div>
+          </div>
+        </div>
+        
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Two Terms</div>
+        <h2>先记住两个词：SH 和 scale</h2>
+        <div class="grid2">
+          <div class="card">
+            <h3>SH 系数</h3>
+            <ul>
+              <li>SH 是球谐展开后的参数，用来表示每个体素里的方向分布。</li>
+              <li><code>l=0</code> 是整体基线，<code>l=2,4,...</code> 是更细的方向细节。</li>
+              <li>一句话：<strong>SH 系数就是“方向信息的压缩表示”</strong>。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>scale</h3>
+            <ul>
+              <li><code>scale</code> 是对所有 SH 系数做整体缩放，只改变数值幅度，不改变空间结构。</li>
+              <li>所以它主要影响 MSE，对 correlation 的影响通常较小。</li>
+              <li>一句话：<strong>scale 就是“整体放大/缩小 SH 数值”的旋钮</strong>。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="note">
+          这两个词只要记住这句就够了：<strong>SH 是方向分布的表示，scale 是它的幅度旋钮。</strong>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Low-dwi Alignment</div>
+        <h2>为什么 low-dwi 要单独做 CSD/SH，而不是从 high_sh 直接平均</h2>
+        <div class="grid2">
+          <div class="card">
+            <h3>我们最初的简化版</h3>
+            <ul>
+              <li>先在 <code>high-res DWI</code> 上做 CSD，得到 <code>high_sh</code>。</li>
+              <li>然后直接把 <code>high_sh</code> 做 2×2×2 block average，得到 <code>low_sh</code>。</li>
+              <li>这一步发生在 <strong>SH 空间</strong>：先把数据变成 SH，再把 SH 系数平均掉。</li>
+              <li>所以这个 <code>low_sh</code> 只是 <code>high_sh</code> 的平滑版本，不是独立重新估计出来的低分辨率结果。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>论文 / 现在对齐的版本</h3>
+            <ul>
+              <li>先把原始 <code>high-res DWI</code> 做 2×2×2 average，得到 <code>low-dwi</code>。</li>
+              <li>然后对 <code>high-res DWI</code> 和 <code>low-dwi</code> <strong>分别</strong>做 CSD / SH。</li>
+              <li>所以论文里的 <code>low_sh</code> 不是 <code>high_sh</code> 直接平均来的，而是 <strong>从 <code>low-dwi</code> 独立重新估计</strong> 出来的。</li>
+              <li>这一步发生在 <strong>DWI 空间</strong>：先降采样原始信号，再重新做 CSD，所以会改变 SH 幅度、局部结构和 Figure 2 的高度。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="note">
+          一句话记忆：<strong>简化版是在 SH 空间平均，high-res DWI -> high_sh -> block average -> low_sh；论文版是在 DWI 空间先降采样、再各自做 CSD/SH。high-res DWI -> high_sh；
+high-res DWI -> 2×2×2 average -> low-dwi -> low_sh</strong>
+          
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Spatial Pairing</div>
+        <h2>high-res DWI 从哪里来？为什么是 3×3×3 → 2×2×2</h2>
+        <div class="grid2">
+          <div class="card">
+            <h3>high-res DWI 的来源</h3>
+            <ul>
+              <li>论文里的 <code>high-res DWI</code> 不是我们再“生成”出来的，而是 HCP 原始高分辨率、已做 <code>minimal preprocessing</code> 的数据。</li>
+              <li>它是空间上更细的参考源，后面所有低分辨率版本都从它出发。</li>
+              <li>真正的 <code>low-dwi</code> 不是从 <code>high_sh</code> 来，而是从这个 <code>high-res DWI</code> 做 2×2×2 average 得到。</li>
+              <li>所以这里的关键不是“先 high 再 low”这个顺序，而是：<strong>low-dwi 是从原始 DWI 下采样出来的，不是从 SH 平均出来的</strong>。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>为什么是 3×3×3 输入，对应 2×2×2 输出</h3>
+            <ul>
+              <li>一个 <code>low-res</code> 体素对应一个 <code>2×2×2</code> 的 <code>high-res</code> block。</li>
+              <li>模型不是直接预测一个标量，而是恢复这个 block 里的 8 个高分辨率位置。</li>
+              <li>输入 patch 取 <code>3×3×3</code>，是为了让模型看到中心体素周围的局部上下文。</li>
+              <li>输出 block 取 <code>2×2×2</code>，是因为这个 low-res 体素在高分辨率空间里刚好对应这 8 个位置。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="note">
+          所以这不是随便“3×3×3 变 2×2×2”，而是一个严格的空间配对：<strong>一个 low-res 体素对应一个 high-res 2×2×2 子块</strong>。
+          模型用周边 low-res context 去恢复这个子块里的细节。
+        </div>
+        <div class="grid3" style="margin-top: 12px;">
+          <div class="card">
+            <h3>high-res DWI</h3>
+            <p>原始 HCP 预处理数据，空间分辨率更高。</p>
+          </div>
+          <div class="card">
+            <h3>low-dwi</h3>
+            <p>由 high-res DWI 做 2×2×2 average 得到，作为低分辨率输入来源。</p>
+          </div>
+          <div class="card">
+            <h3>空间映射</h3>
+            <p>low-res 中一个 voxel → high-res 中一个 2×2×2 block。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide image-slide">
+        <div class="kicker">Scale 1.0</div>
+        <h2>100307 · 1.0 vs paper</h2>
+        <p class="image-subtitle">baseline 版本，整体偏低，但趋势和论文一致。</p>
+        <div class="image-stage">
+          <figure class="full-figure">
+            <div class="image-frame">
+              <a href="../outputs/ablate_100307_sh_scale_1p0/figure2_vs_paper_1p0.png" target="_blank" rel="noopener">
+                <img src="../outputs/ablate_100307_sh_scale_1p0/figure2_vs_paper_1p0.png" alt="100307 scale 1.0 vs paper" />
+              </a>
+            </div>
+            <figcaption>1.0：说明我们的 pipeline 已经对上了趋势，但数值高度还没有到论文的“最像区间”。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide image-slide">
+        <div class="kicker">Scale 1.1</div>
+        <h2>100307 · 1.1 vs paper</h2>
+        <p class="image-subtitle">当前单 subject 视觉上最接近论文 Figure 2 的版本。</p>
+        <div class="image-stage">
+          <figure class="full-figure">
+            <div class="image-frame">
+              <a href="../outputs/ablate_100307_sh_scale_11_12/figure2_vs_paper_1p1.png" target="_blank" rel="noopener">
+                <img src="../outputs/ablate_100307_sh_scale_11_12/figure2_vs_paper_1p1.png" alt="100307 scale 1.1 vs paper" />
+              </a>
+            </div>
+            <figcaption>1.1：我们最后用于组会主讲的单 subject 对照图，视觉上最贴论文原图。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide image-slide">
+        <div class="kicker">Scale 1.2</div>
+        <h2>100307 · 1.2 vs paper</h2>
+        <p class="image-subtitle">比 1.1 稍高，开始往上偏离最像的状态。</p>
+        <div class="image-stage">
+          <figure class="full-figure">
+            <div class="image-frame">
+              <a href="../outputs/ablate_100307_sh_scale_11_12/figure2_vs_paper_1p2.png" target="_blank" rel="noopener">
+                <img src="../outputs/ablate_100307_sh_scale_11_12/figure2_vs_paper_1p2.png" alt="100307 scale 1.2 vs paper" />
+              </a>
+            </div>
+            <figcaption>1.2：说明 scale 确实会把 Figure 2 整体抬高，且 1.1 仍然是更贴近论文的点。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide image-slide">
+        <div class="kicker">Scale 1.3</div>
+        <h2>100307 · 1.3 vs paper</h2>
+        <p class="image-subtitle">继续上调后，数值明显更高，视觉上开始偏离 1.1 的最佳状态。</p>
+        <div class="image-stage">
+          <figure class="full-figure">
+            <div class="image-frame">
+              <a href="../outputs/ablate_100307_sh_scale/figure2_vs_paper_1p3.png" target="_blank" rel="noopener">
+                <img src="../outputs/ablate_100307_sh_scale/figure2_vs_paper_1p3.png" alt="100307 scale 1.3 vs paper" />
+              </a>
+            </div>
+            <figcaption>1.3：仍然保持了论文趋势，但高度已经明显更高，作为对照很有说服力。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide image-slide">
+        <div class="kicker">Scale 1.5</div>
+        <h2>100307 · 1.5 vs paper</h2>
+        <p class="image-subtitle">进一步抬高后，整体量级更接近 pilot 方向，但单 subject 视觉感受不如 1.1。</p>
+        <div class="image-stage">
+          <figure class="full-figure">
+            <div class="image-frame">
+              <a href="../outputs/ablate_100307_sh_scale/figure2_vs_paper_1p5.png" target="_blank" rel="noopener">
+                <img src="../outputs/ablate_100307_sh_scale/figure2_vs_paper_1p5.png" alt="100307 scale 1.5 vs paper" />
+              </a>
+            </div>
+            <figcaption>1.5：适合说明“scale 越大，MSE 整体越高”，但不是我们的主视觉版本。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide image-slide">
+        <div class="kicker">Scale 1.7</div>
+        <h2>20-subject pilot · scale=1.7 vs paper</h2>
+        <p class="image-subtitle">多 subject 更稳定，适合展示 pipeline 可工作，但单 subject 视觉上不如 1.1。</p>
+        <div class="image-stage">
+          <figure class="full-figure">
+            <div class="image-frame">
+              <a href="../outputs/pilot20_lowdwi_scale17/figure2_vs_paper.png" target="_blank" rel="noopener">
+                <img src="../outputs/pilot20_lowdwi_scale17/figure2_vs_paper.png" alt="20-subject scale 1.7 vs paper" />
+              </a>
+            </div>
+            <figcaption>1.7：这是我们稳定的多 subject 版本，适合汇报“pipeline 已经在更大样本上跑通”。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Scale Sweep</div>
+        <h2>100307 的 sh-scale sweep：数值上怎么变</h2>
+        <div class="grid2">
+          <div class="card">
+            <h3>DSR overall MSE（100307，eval-only）</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>scale</th>
+                  <th>DSR overall MSE</th>
+                  <th>观察</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="nowrap">1.0</td><td>0.001924</td><td>baseline，仍然偏低</td></tr>
+                <tr><td class="nowrap">1.1</td><td>0.002330</td><td><span class="method-best">视觉最接近论文</span></td></tr>
+                <tr><td class="nowrap">1.2</td><td>0.002780</td><td>继续上升，开始偏离最像的区间</td></tr>
+                <tr><td class="nowrap">1.3</td><td>0.003276</td><td>进一步抬高</td></tr>
+                <tr><td class="nowrap">1.5</td><td>0.004406</td><td>更高</td></tr>
+                <tr><td class="nowrap">1.7</td><td>0.005719</td><td>最靠近“论文量级”，但单 subject 视觉上不如 1.1</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="legend-box">
+            <h3>我们对这组实验的理解</h3>
+            <div class="item"><span class="swatch" style="background: var(--a);"></span><div>scale 确实是一个强控制旋钮，会整体抬高或压低 SH 幅度，因此 MSE 会随之单调变化。</div></div>
+            <div class="item"><span class="swatch" style="background: var(--b);"></span><div>单 subject 的“最像论文”不是数值最大的版本，而是 <strong>视觉上最贴 Figure 2 的版本</strong>，现在我们认为是 1.1。</div></div>
+            <div class="item"><span class="swatch" style="background: var(--c);"></span><div>如果只看稳定的多 subject pilot，scale=1.7 是合理的，因为它能把整体量级抬到更接近论文的范围。</div></div>
+            <div class="note">
+              这也是为什么我们现在不再执着于“单一数值越大越好”，而是把“视觉形状 + 量级 + 组织排序”一起看。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Pilot</div>
+        <h2>20-subject pilot：scale=1.7 的稳定版本</h2>
+        <div class="grid2">
+          <div>
+            <figure>
+              <img src="../outputs/pilot20_lowdwi_scale17/figure2_vs_paper.png" alt="20-subject scale17 vs paper" />
+              <figcaption>
+                20-subject pilot 的 Figure 2 对照图。这个版本比单 subject 更稳定，
+                能说明 pipeline 在多 subject 上是可工作的。
+              </figcaption>
+            </figure>
+          </div>
+          <div class="card">
+            <h3>20-subject pilot 的关键数值</h3>
+            <div class="metric-grid">
+              <div class="metric best">
+                <div class="name">DSR overall MSE</div>
+                <div class="val">0.006261</div>
+              </div>
+              <div class="metric">
+                <div class="name">linear</div>
+                <div class="val">0.007333</div>
+              </div>
+              <div class="metric">
+                <div class="name">quadratic</div>
+                <div class="val">0.007574</div>
+              </div>
+              <div class="metric">
+                <div class="name">nearest</div>
+                <div class="val">0.009223</div>
+              </div>
+            </div>
+            <div class="metric-grid" style="margin-top: 10px;">
+              <div class="metric">
+                <div class="name">CSF</div>
+                <div class="val">0.008183</div>
+              </div>
+              <div class="metric">
+                <div class="name">GM</div>
+                <div class="val">0.006639</div>
+              </div>
+              <div class="metric">
+                <div class="name">WM</div>
+                <div class="val">0.004165</div>
+              </div>
+              <div class="metric">
+                <div class="name">结论</div>
+                <div class="val" style="font-size: 18px;">趋势稳定</div>
+              </div>
+            </div>
+            <div class="note">
+              这个版本更适合向组会说明：我们不是只在单 subject 上“碰巧跑对了”，而是把整个 pipeline 在多 subject 上也验证过。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">What Matters</div>
+        <h2>我们做过哪些 ablation，哪些因素真正重要</h2>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 19%;">实验项</th>
+              <th style="width: 25%;">怎么改的</th>
+              <th>观察到的结果</th>
+              <th style="width: 25%;">现在的判断</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>low-sh 来源</td>
+              <td>从 high_sh block average 改为 low-dwi 单独 CSD/SH</td>
+              <td>MSE 和曲线形状都有明显变化，必须保留</td>
+              <td><span class="method-best">重要</span></td>
+            </tr>
+            <tr>
+              <td>normalize-a0</td>
+              <td>修正为 <code>sqrt(4π) * A0</code></td>
+              <td>整体数值尺度明显变化，方向有效，但不是终点</td>
+              <td><span class="method-good">重要</span></td>
+            </tr>
+            <tr>
+              <td>response sweep</td>
+              <td>roi radii / FA threshold 多组扫描</td>
+              <td>会改数值，但不是主因，无法单独对齐论文</td>
+              <td>次要</td>
+            </tr>
+            <tr>
+              <td>tissue mask</td>
+              <td>wmparc / aparc+aseg / 标签 47 / 配置顺序</td>
+              <td>对 CSF/GM/WM 只有小幅影响</td>
+              <td>次要</td>
+            </tr>
+            <tr>
+              <td>boundary / all voxels</td>
+              <td>只算 valid region vs 尽量全算</td>
+              <td>几乎没有改变总体结果</td>
+              <td>可排除</td>
+            </tr>
+            <tr>
+              <td>sh-scale sweep</td>
+              <td>1.0 → 1.7 全局放大</td>
+              <td>对齐 Figure 2 量级最敏感，1.1 视觉最像论文</td>
+              <td><span class="method-best">最关键</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="note">
+          一句话总结：我们已经把“不是问题”的因素基本排掉了，剩下最可能决定图的高度的，是 SH 幅度相关的全局尺度和上游 CSD/SH 定义。
+        </div>
+      </section>
+
+      
+
+      
+    </div>
+
+   
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const dots = document.getElementById('dots');
+    const counter = document.getElementById('slideCounter');
+    let idx = 0;
+
+    function renderDots() {
+      dots.innerHTML = '';
+      slides.forEach((_, i) => {
+        const d = document.createElement('div');
+        d.className = 'dot' + (i === idx ? ' active' : '');
+        d.addEventListener('click', () => show(i));
+        dots.appendChild(d);
+      });
+    }
+
+    function show(i) {
+      idx = Math.max(0, Math.min(slides.length - 1, i));
+      slides.forEach((slide, j) => slide.classList.toggle('active', j === idx));
+      counter.textContent = `${idx + 1} / ${slides.length}`;
+      renderDots();
+      window.scrollTo(0, 0);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) {
+        e.preventDefault();
+        show(idx + 1);
+      } else if (['ArrowLeft', 'PageUp'].includes(e.key)) {
+        e.preventDefault();
+        show(idx - 1);
+      }
+    });
+
+    renderDots();
+    show(0);
+  </script>
+</body>
+</html>

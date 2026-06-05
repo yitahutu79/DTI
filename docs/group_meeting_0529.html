@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>dMRI / fODF Spatial SR 组会汇报</title>
+  <style>
+    :root {
+      --bg: #f5f7f2;
+      --ink: #1d2b2a;
+      --muted: #45615d;
+      --card: #ffffff;
+      --line: #d7e2dd;
+      --a: #1f8a70;
+      --b: #f4a259;
+      --c: #5f7adb;
+      --d: #cf5c36;
+      --ok: #2a9d8f;
+      --bad: #d65d0e;
+      --shadow: 0 12px 36px rgba(34, 77, 71, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 10%, rgba(31, 138, 112, 0.18), transparent 38%),
+        radial-gradient(circle at 92% 88%, rgba(244, 162, 89, 0.18), transparent 34%),
+        linear-gradient(140deg, #f8faf5 0%, #f2f7f3 42%, #fefcf8 100%);
+      font-family: "Avenir Next", "Noto Sans SC", "PingFang SC", sans-serif;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .deck {
+      width: min(1200px, 100vw);
+      height: 100vh;
+      margin: 0 auto;
+      padding: 22px 24px 18px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      color: var(--muted);
+      font-size: 14px;
+      letter-spacing: 0.2px;
+    }
+
+    .slides {
+      position: relative;
+      overflow: hidden;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(190, 209, 203, 0.9);
+      backdrop-filter: blur(1px);
+      box-shadow: var(--shadow);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 46px 50px;
+      opacity: 0;
+      transform: translateX(32px) scale(0.99);
+      transition: opacity .32s ease, transform .32s ease;
+      pointer-events: none;
+      overflow: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      pointer-events: auto;
+    }
+
+    h1, h2 {
+      margin: 0 0 14px;
+      font-family: "Avenir Next Condensed", "Noto Sans SC", sans-serif;
+      letter-spacing: 0.2px;
+    }
+
+    h1 { font-size: clamp(34px, 4vw, 54px); line-height: 1.1; }
+    h2 { font-size: clamp(28px, 3vw, 40px); line-height: 1.15; }
+
+    .kicker {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(31, 138, 112, 0.12);
+      color: #145444;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .lead {
+      font-size: clamp(18px, 2.2vw, 28px);
+      line-height: 1.5;
+      color: #224441;
+      max-width: 1000px;
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      color: #184d44;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 18px;
+      line-height: 1.55;
+      color: #263a38;
+      font-size: 17px;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .metric {
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid #d6e4dd;
+      background: #fcfefe;
+    }
+
+    .metric .name { font-size: 13px; color: #466560; margin-bottom: 6px; }
+    .metric .val { font-size: 24px; font-weight: 700; color: #173f3a; }
+
+    .best {
+      border: 1px solid rgba(42, 157, 143, 0.45);
+      background: linear-gradient(160deg, #ebfaf6, #f5fffc);
+    }
+
+    .bars { margin-top: 14px; display: grid; gap: 10px; }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 130px;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      color: #27423f;
+    }
+
+    .track {
+      width: 100%;
+      height: 16px;
+      border-radius: 999px;
+      background: #e8efeb;
+      overflow: hidden;
+      border: 1px solid #d4e2dc;
+    }
+
+    .fill { height: 100%; border-radius: 999px; }
+
+    .stage {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .stage .box {
+      border-radius: 12px;
+      border: 1px solid #d5e4de;
+      background: #ffffff;
+      padding: 10px;
+      font-size: 14px;
+      color: #2a4240;
+      min-height: 95px;
+    }
+
+    .ok { color: var(--ok); font-weight: 700; }
+    .todo { color: #9a5b00; font-weight: 700; }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .dots { display: flex; gap: 7px; }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid #97b2aa;
+      background: #dbe8e2;
+      transition: all .2s ease;
+    }
+
+    .dot.active {
+      width: 26px;
+      border-radius: 999px;
+      background: var(--a);
+      border-color: var(--a);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 3px 8px;
+      border: 1px solid #bfd2cb;
+      border-bottom-width: 2px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #2d4b46;
+      background: #fff;
+      margin: 0 2px;
+    }
+
+    .big-num {
+      font-size: clamp(34px, 6vw, 70px);
+      font-weight: 800;
+      line-height: 1;
+      color: #15584a;
+      margin: 8px 0 16px;
+    }
+
+    @media (max-width: 900px) {
+      .slide { padding: 26px 22px; }
+      .grid2 { grid-template-columns: 1fr; }
+      .metric-grid { grid-template-columns: repeat(2, 1fr); }
+      .bar-row { grid-template-columns: 90px 1fr 95px; font-size: 13px; }
+      ul { font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <div class="topbar">
+      <div>DTI / fODF Spatial Super-Resolution 复现进展</div>
+      <div>Scientific Reports 2025 · s41598-025-90972-7</div>
+    </div>
+
+    <div class="slides" id="slides">
+      <section class="slide active">
+        <div class="kicker">Group Meeting</div>
+        <h1>论文复现</h1>
+        <p class="lead">目标是复现论文的第一阶段：从 low-resolution SH 系数预测 high-resolution SH 系数，并与传统插值方法比较。当前已完成 synthetic 与真实 HCP 单受试者跑通，并进入 95 受试者批量处理。</p>
+        <div class="metric-grid">
+          <div class="metric best"><div class="name">真实数据最佳方法</div><div class="val">DSR</div></div>
+          <div class="metric"><div class="name">单受试者 ID</div><div class="val">100307</div></div>
+          <div class="metric"><div class="name">已下载受试者</div><div class="val">95</div></div>
+          <div class="metric"><div class="name">当前阶段</div><div class="val">批量预处理</div></div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">What We Reproduce</div>
+        <h2>论文流程对齐范围</h2>
+        <div class="grid2">
+          <div class="card">
+            <h3>已对齐</h3>
+            <ul>
+              <li>输入：3×3×3×44 patch（1188维）</li>
+              <li>输出：2×2×2×44 block（352维）</li>
+              <li>MLP：3层1000节点 + BN + ReLU</li>
+              <li>Loss/优化器：MSE + Adam</li>
+              <li>Baselines：nearest / linear / quadratic</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Result Snapshot</div>
+        <h2>真实数据（Subject 100307）结果</h2>
+        <div class="big-num">DSR = 0.0002804 MSE</div>
+        <div class="bars" id="barChart"></div>
+        <div class="card" style="margin-top:14px;">
+          <strong>结论：</strong> DSR 优于 nearest / linear / quadratic，方向与论文主张一致。
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Pipeline</div>
+        <h2>工程化流程（当前代码）</h2>
+        <div class="stage">
+          <div class="box"><strong>1) 下载 HCP</strong><br/>95 subjects 已拿到 T1w/Diffusion 四文件</div>
+          <div class="box"><strong>2) SH 预处理</strong><br/>DWI -> CSD SH(45) -> 去 l=0 -> high_sh(44) -> block avg -> low_sh(44)</div>
+          <div class="box"><strong>3) 训练</strong><br/>subject-level split<br/>默认 50/10/35<br/>batch=512, epoch=100</div>
+          <div class="box"><strong>4) 评估</strong><br/>DSR vs 插值三基线<br/>输出 MSE/corr 曲线与 CSV</div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Progress</div>
+        <h2>进度</h2>
+        <div class="grid2">
+          <div class="card">
+            <h3>已完成</h3>
+            <ul>
+              <li><span class="ok">完成</span> 最小复现框架与一键脚本</li>
+              <li><span class="ok">完成</span> 真实单受试者端到端验证</li>
+              <li><span class="ok">完成</span> 论文风格 subject-level pipeline 代码</li>
+              <li><span class="ok">完成</span> HCP 数据下载与权限链路打通</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>进行中 </h3>
+            <ul>
+              <li><span class="todo">进行中</span> 95 subjects 批量 SH 预处理</li>
+              <li><span class="todo">待完成</span> 全量 50/10/35 训练（耗时）</li>
+              <li><span class="todo">待完成</span> 与论文曲线做逐项对照</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <div class="kicker">Next 7 Days</div>
+        <h2>下一步计划</h2>
+        <div class="grid2">
+          <div class="card">
+            <h3>执行路线</h3>
+            <ul>
+              <li>1：完成 95 subjects 的 SH 预处理</li>
+              <li>2：启动 50/10/35 训练与验证</li>
+              <li>3：生成 test 汇总指标与 per-SH 图</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="footer">
+      <div>
+        翻页：<span class="kbd">←</span><span class="kbd">→</span> / <span class="kbd">Space</span>
+      </div>
+      <div class="dots" id="dots"></div>
+    </div>
+  </div>
+
+  <script>
+    const metrics = [
+      { method: "DSR", mse: 0.000280423293588683, color: "#1f8a70" },
+      { method: "quadratic", mse: 0.0003170759591739625, color: "#5f7adb" },
+      { method: "nearest", mse: 0.00036488755722530186, color: "#f4a259" },
+      { method: "linear", mse: 0.0003786585293710232, color: "#cf5c36" }
+    ];
+
+    const maxMse = Math.max(...metrics.map(d => d.mse));
+    const bars = document.getElementById("barChart");
+    metrics.forEach(d => {
+      const w = (d.mse / maxMse) * 100;
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML = `
+        <div>${d.method}</div>
+        <div class="track"><div class="fill" style="width:${w}%;background:${d.color};"></div></div>
+        <div>${d.mse.toExponential(6)}</div>
+      `;
+      bars.appendChild(row);
+    });
+
+    const slides = [...document.querySelectorAll('.slide')];
+    const dotsWrap = document.getElementById('dots');
+    let idx = 0;
+
+    slides.forEach((_, i) => {
+      const dot = document.createElement('div');
+      dot.className = 'dot' + (i === 0 ? ' active' : '');
+      dot.addEventListener('click', () => go(i));
+      dotsWrap.appendChild(dot);
+    });
+
+    function go(next) {
+      idx = (next + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      [...dotsWrap.children].forEach((d, i) => d.classList.toggle('active', i === idx));
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (["ArrowRight", " ", "PageDown"].includes(e.key)) go(idx + 1);
+      if (["ArrowLeft", "PageUp"].includes(e.key)) go(idx - 1);
+    });
+  </script>
+</body>
+</html>

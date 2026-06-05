@@ -1,0 +1,37 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+
+# Local data and mounted remote workspace should not go to GitHub.
+data/
+remote_5090/
+ppmi_pilot/
+deprecated/
+
+# Smoke tests / exploratory runs / intermediate outputs.
+outputs/minimal_demo*/
+outputs/hcp_pipeline_smoke*/
+outputs/hcp_lowdwi_100307_eval/
+outputs/hcp_norm_100307_eval/
+outputs/hcp_interp_100307_eval/
+outputs/real_100307_demo/
+outputs/pilot10_lowdwi*/
+outputs/pilot2_lowdwi_allvox/
+outputs/pilot20_lowdwi_norm_scale17/
+outputs/ablate_100307/
+outputs/ablate_100307_response/
+outputs/ablate_100307_tissue_masks/
+outputs/ablate_lowdwi_response/
+
+# Old remote / PPMI helper scripts that are not part of the clean HCP release.
+scripts/run_minimal_demo.py
+scripts/make_paper_style_figure2_subjectmean.py
+scripts/apply_sh_sr_nifti.py
+scripts/prepare_sh_from_dwi.py
+scripts/ablate_100307.py
+scripts/ablate_100307_response_sweep.py
+scripts/ablate_100307_sh_scale_sweep.py
+scripts/ablate_100307_tissue_masks.py
+scripts/ablate_lowdwi_response_sweep.py
+scripts/build_tractout_ifod2_500k_parallel_sr_pilot.sh
+
